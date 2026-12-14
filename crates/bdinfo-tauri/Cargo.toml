@@ -1,0 +1,25 @@
+[package]
+name = "bdinfo-tauri"
+description = "Native desktop shell for BDInfo, built on Tauri"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Tauri 2.13 and its dialog plugin need a newer toolchain than the core crates.
+rust-version = "1.94"
+
+[[bin]]
+name = "bdinfo-tauri"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+bdinfo-gui = { path = "../bdinfo-gui" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

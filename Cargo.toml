@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/bdinfo-core",
+    "crates/bdinfo-cli",
+    "crates/bdinfo-gui",
+    "crates/bdinfo-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "LGPL-2.1-or-later"
+repository = "https://github.com/UniqProject/BDInfo"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

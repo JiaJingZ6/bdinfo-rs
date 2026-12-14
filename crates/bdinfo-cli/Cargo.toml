@@ -1,0 +1,18 @@
+[package]
+name = "bdinfo-cli"
+description = "Command-line BDInfo: Blu-ray (BDMV) structure and stream analysis"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "bdinfo"
+path = "src/main.rs"
+
+[dependencies]
+bdinfo-core = { path = "../bdinfo-core" }
+
+[lints.rust]
+unsafe_code = "forbid"

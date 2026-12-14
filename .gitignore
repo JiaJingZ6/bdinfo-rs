@@ -1,0 +1,12 @@
+/target
+**/*.rs.bk
+Cargo.lock
+# 只发布 Rust 重写部分；原版 C# 源码、对拍 oracle 与会话资料留在本地
+/BDInfo-0.8.0.1b/
+/baseline/
+/bench/
+/.workbuddy/
+/BDInfoLibSettings.json
+/查看 BDInfo 源码.miora
+# 对拍用的截断副本动辄几十 MB，不入库
+/.bench

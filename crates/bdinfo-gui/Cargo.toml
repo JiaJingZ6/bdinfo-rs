@@ -1,0 +1,18 @@
+[package]
+name = "bdinfo-gui"
+description = "Shared GUI state and web assets for the BDInfo desktop shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "bdinfo_gui"
+path = "src/lib.rs"
+
+[dependencies]
+bdinfo-core = { path = "../bdinfo-core" }
+
+[lints.rust]
+unsafe_code = "forbid"

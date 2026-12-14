@@ -1,0 +1,38 @@
+[package]
+name = "bdinfo-core"
+description = "Blu-ray (BDMV) structure and stream analysis core — Rust port of BDInfo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Intentionally dependency-free for now: stage ① (data model) and ② (bit reader + CLPI)
+# need nothing from crates.io, which keeps the tree buildable offline.
+# `serde` for the JSON report format is added in a later stage.
+[dependencies]
+
+[dev-dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+# Product names in docs (BDInfo, TrueHD, DTS-HD) are intentionally unquoted.
+doc_markdown = "allow"
+# One arm per C# `switch` case keeps the port auditable against the original.
+match_same_arms = "allow"
+# String building mirrors the C# concatenation style one-for-one.
+format_push_string = "allow"
+# Generated lookup tables and bodies that follow the original structure.
+too_many_lines = "allow"

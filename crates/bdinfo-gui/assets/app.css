@@ -1,0 +1,1162 @@
+/* BDInfo GUI
+ *
+ * A macOS-flavoured utility: quiet surfaces, one accent, tabular numerals for
+ * every measurement. Light and dark follow the system appearance
+ * (prefers-color-scheme); there is no in-app appearance switch.
+ */
+
+/* ------------------------------------------------------------------ tokens */
+
+:root {
+  color-scheme: light dark;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* surfaces */
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --surface-sunken: #fafafc;
+  --row-hover: #f2f2f5;
+  --row-alt: rgba(0, 0, 0, 0.018);
+
+  /* content */
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --separator: #e3e3e8;
+  --separator-strong: #d2d2d7;
+
+  /* accent & state. One colour, one meaning: interactive and selected. */
+  --accent: #0071e3;
+  /* Solid fill for prominent buttons: white text clears 4.5:1 on it. */
+  --accent-solid: #0071e3;
+  --accent-solid-hover: #006bdb;
+  --accent-text: #ffffff;
+  --selection-bg: #0071e3;
+  --selection-text: #ffffff;
+  --selection-check: #ffffff;
+  --focus-ring: rgba(0, 113, 227, 0.42);
+  --danger: #c4121f;
+
+  /* controls */
+  --control-bg: #ffffff;
+  --control-border: #c7c7cc;
+  --btn-bg: #ffffff;
+  --btn-border: #d2d2d7;
+  --btn-hover: #f4f4f6;
+  --btn-active: #e9e9ee;
+  --pill-bg: #ececf0;
+  --pill-text: #4a4a4f;
+
+  --radius-panel: 12px;
+  --radius-control: 7px;
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.22), 0 2px 10px rgba(0, 0, 0, 0.08);
+  --scrim: rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161618;
+    --surface: #1f1f22;
+    --surface-sunken: #26262a;
+    --row-hover: #2a2a2e;
+    --row-alt: rgba(255, 255, 255, 0.022);
+
+    --text: #f5f5f7;
+    --text-secondary: #a1a1a6;
+    --separator: #32323a;
+    --separator-strong: #3d3d46;
+
+    --accent: #0a84ff;
+    --accent-solid: #0b6fe0;
+    --accent-solid-hover: #1574e0;
+    --accent-text: #ffffff;
+    /* A tinted row keeps body text at full contrast in the dark appearance. */
+    --selection-bg: rgba(10, 132, 255, 0.26);
+    --selection-text: #f5f5f7;
+    --selection-check: #0a84ff;
+    --focus-ring: rgba(10, 132, 255, 0.5);
+    --danger: #ff6961;
+
+    --control-bg: #2a2a2e;
+    --control-border: #48484f;
+    --btn-bg: #2c2c30;
+    --btn-border: #3d3d45;
+    --btn-hover: #34343a;
+    --btn-active: #3e3e45;
+    --pill-bg: #2c2c31;
+    --pill-text: #c7c7cc;
+
+    --shadow-panel: none;
+    --shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.4);
+    --scrim: rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* ------------------------------------------------------------- base layout */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+}
+
+/* Author display rules must not resurrect elements the DOM marks hidden. */
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -40px;
+  z-index: 100;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 10px;
+}
+
+/* The window is the scroll boundary for nothing: every panel stays on screen
+   and the tables divide whatever height is left. No page-level scrollbar. */
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ topbar */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 50px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--separator);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 20px;
+  height: 20px;
+  color: var(--text);
+  flex: none;
+}
+
+.brand-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.brand-version {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.topbar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* ----------------------------------------------------------------- content */
+
+.content {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Only a very short window can overflow; keep it scrollable but barless. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.content::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px 10px;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-sub {
+  font: 12px var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.selection-count {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ source */
+
+.source-panel {
+  padding: 14px 16px 12px;
+}
+
+.source-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+/* ------------------------------------------------------------------ fields */
+
+.textfield {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-bg);
+  color: var(--text);
+  font: inherit;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.03);
+}
+
+.textfield::placeholder {
+  color: var(--text-secondary);
+}
+
+.textfield:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.textfield:disabled {
+  opacity: 0.5;
+}
+
+.textfield-num {
+  flex: none;
+  width: 64px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------------- buttons */
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius-control);
+  background: var(--btn-bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  transition: background-color 120ms ease, border-color 120ms ease,
+    color 120ms ease, box-shadow 120ms ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--btn-active);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.btn-small {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.btn-primary {
+  background: var(--accent-solid);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-solid-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--accent-solid-hover);
+  filter: brightness(0.94);
+}
+
+/* The scan button during a run: same geometry, cancel semantics. */
+.btn-cancel {
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------------ notice */
+
+.notice {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.notice-error {
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
+  color: var(--text);
+}
+
+/* ----------------------------------------------------------------- summary */
+
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 28px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--separator);
+}
+
+.summary-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.summary dt {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.summary dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.summary-title-value {
+  font-weight: 600;
+}
+
+.summary-folder {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--pill-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.pill-muted {
+  background: transparent;
+  border: 1px solid var(--separator-strong);
+}
+
+/* ------------------------------------------------------------------ tables */
+
+/* Tables share the remaining height instead of each getting a fixed vh cap.
+   Scrollbars are hidden but wheel/trackpad scrolling still works. */
+.table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.table-wrap::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Cap the playlist table so a disc with many playlists cannot starve the
+   stream table below it; its rows remain reachable by wheel scrolling. */
+#playlists-wrap {
+  flex: 0 1 auto;
+  max-height: clamp(120px, 20vh, 220px);
+}
+
+#clips-wrap {
+  flex: 0 1 auto;
+}
+
+.data {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.data thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--separator);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data tbody td {
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.data tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data tbody tr:nth-child(even) {
+  background: var(--row-alt);
+}
+
+.data .num {
+  text-align: right;
+}
+
+.data th.num,
+.data td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Playlist table columns */
+.playlist-table .col-check { width: 40px; }
+.playlist-table .col-name { width: auto; }
+.playlist-table .col-group { width: 76px; }
+.playlist-table .col-length { width: 112px; }
+.playlist-table .col-est { width: 148px; }
+.playlist-table .col-meas { width: 148px; }
+
+.playlist-table th.col-group,
+.playlist-table td.col-group,
+.playlist-table th.col-length,
+.playlist-table td.col-length,
+.playlist-table th.col-est,
+.playlist-table td.col-est,
+.playlist-table th.col-meas,
+.playlist-table td.col-meas {
+  text-align: right;
+}
+
+.playlist-table th.col-check,
+.playlist-table td.cell-check {
+  text-align: center;
+  padding: 0;
+}
+
+/* Clips table columns: sized so the five columns fit the narrower left panel. */
+.clips-table .col-file { width: auto; }
+.clips-table .col-idx { width: 56px; }
+.clips-table .col-length { width: 92px; }
+.clips-table .col-est { width: 112px; }
+.clips-table .col-meas { width: 112px; }
+
+.clips-table th.col-idx,
+.clips-table td.col-idx,
+.clips-table th.col-length,
+.clips-table td.col-length,
+.clips-table th.col-est,
+.clips-table td.col-est,
+.clips-table th.col-meas,
+.clips-table td.col-meas {
+  text-align: right;
+}
+
+/* Streams table columns */
+.streams-table .col-codec { width: 220px; }
+.streams-table .col-lang { width: 130px; }
+.streams-table .col-br { width: 116px; }
+.streams-table .col-desc { width: auto; }
+
+.streams-table th.col-br,
+.streams-table td.col-br {
+  text-align: right;
+}
+
+.cell-desc {
+  color: var(--text-secondary);
+}
+
+/* Sortable column headings */
+.sort-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.sort-btn:hover {
+  color: var(--text);
+}
+
+.sort-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.sort-btn.is-sorted {
+  color: var(--text);
+}
+
+.sort-btn.is-sorted::after {
+  content: "↑";
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.sort-btn.is-sorted[data-dir="desc"]::after {
+  content: "↓";
+}
+
+/* Rows */
+.row {
+  cursor: default;
+}
+
+.row-selectable {
+  cursor: pointer;
+}
+
+.row-selectable:hover {
+  background: var(--row-hover);
+}
+
+.row-selectable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.row.is-selected,
+.row.is-selected:hover,
+.row.is-selected:nth-child(even) {
+  background: var(--selection-bg);
+  color: var(--selection-text);
+}
+
+.row.is-selected .cell-check input[type="checkbox"] {
+  accent-color: var(--selection-check);
+}
+
+.cell-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.row.is-selected .cell-tag {
+  color: inherit;
+}
+
+.cell-name {
+  font-weight: 500;
+}
+
+.row.is-selected .cell-name {
+  font-weight: 600;
+}
+
+input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.row.is-selected input[type="checkbox"]:focus-visible {
+  outline-color: var(--selection-text);
+}
+
+/* ------------------------------------------------------------- empty state */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 44px 24px 48px;
+  text-align: center;
+}
+
+.empty-mark {
+  width: 56px;
+  height: 56px;
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.empty-title {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.empty-body {
+  max-width: 400px;
+  color: var(--text-secondary);
+}
+
+.empty-state .btn {
+  margin-top: 12px;
+}
+
+/* ------------------------------------------------------------------- lower */
+
+/* Stacked like the original window: the stream description needs the full
+   column width to stay readable. The source and playlist panels take their
+   natural height, then the two lower panels divide what is left. */
+.source-panel {
+  flex: none;
+}
+
+#panel-playlists {
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lower {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lower > .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lower > .panel:first-child {
+  flex: 0 0 auto;
+}
+
+/* Streams gets every pixel left over, so a taller window shows more rows. */
+.lower > .panel:last-child {
+  flex: 1 1 auto;
+}
+
+/* --------------------------------------------------------------- actionbar */
+
+.actionbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  border-top: 1px solid var(--separator);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+.actionbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 12px 24px;
+}
+
+.progress-block {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.progress-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-timing {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--separator-strong);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 180ms linear;
+}
+
+.progress-track.is-indeterminate .progress-fill {
+  width: 34%;
+  transition: none;
+  animation: progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes progress-slide {
+  from { margin-left: -34%; }
+  to { margin-left: 100%; }
+}
+
+.action-buttons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+#btn-scan {
+  min-width: 116px;
+}
+
+/* ------------------------------------------------------------------ sheets */
+
+dialog.sheet {
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sheet);
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(82vh, 760px);
+  overflow: hidden;
+}
+
+dialog.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sheet-in 150ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+dialog.sheet::backdrop {
+  background: var(--scrim);
+}
+
+dialog.sheet-narrow {
+  width: min(480px, calc(100vw - 32px));
+}
+
+dialog.sheet-wide {
+  width: min(880px, calc(100vw - 32px));
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.995); }
+  to { opacity: 1; transform: none; }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--separator);
+  flex: none;
+}
+
+.sheet-head h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sheet-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sheet-scroll {
+  overflow: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sheet-note {
+  padding: 10px 18px 12px;
+  border-top: 1px solid var(--separator);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  flex: none;
+}
+
+.sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--separator);
+  flex: none;
+}
+
+/* settings groups */
+.group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"] {
+  flex: none;
+}
+
+/* browse sheet */
+.browse-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--separator);
+  flex: none;
+}
+
+.browse-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  font: 12px var(--font-mono);
+  color: var(--text-secondary);
+}
+
+.browse-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  flex: 1;
+  min-height: 180px;
+}
+
+.browse-row {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.browse-row:hover {
+  background: var(--row-hover);
+}
+
+.browse-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.browse-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.browse-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browse-chevron {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.browse-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+/* report sheet */
+.report-text {
+  margin: 0;
+  padding: 14px 18px 18px;
+  overflow: auto;
+  flex: 1;
+  min-height: 220px;
+  font: 12px/1.55 var(--font-mono);
+  white-space: pre;
+  tab-size: 4;
+  color: var(--text);
+}
+
+.report-text:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* -------------------------------------------------------------- responsive */
+
+@media (max-width: 720px) {
+  .topbar {
+    padding: 0 16px;
+  }
+
+  .content {
+    padding: 16px;
+  }
+
+  .actionbar-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .action-buttons {
+    justify-content: stretch;
+  }
+
+  .action-buttons .btn {
+    flex: 1;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-folder {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+/* ---------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .progress-track.is-indeterminate .progress-fill {
+    width: 34%;
+    margin-left: 0;
+  }
+}

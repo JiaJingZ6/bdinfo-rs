@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>BDInfo</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        <circle cx="12" cy="12" r="6.4" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.4"/>
+        <circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.4"/>
+        <circle cx="12" cy="12" r="1.35" fill="currentColor"/>
+      </svg>
+      <h1 class="brand-name">BDInfo</h1>
+      <span class="brand-version" id="brand-version"></span>
+    </div>
+    <span class="topbar-label" id="topbar-label"></span>
+  </header>
+
+  <main id="main" class="content">
+    <section class="panel source-panel" aria-labelledby="source-heading">
+      <h2 class="section-label" id="source-heading">Disc source</h2>
+      <div class="source-row">
+        <input id="source-path" class="textfield" type="text" spellcheck="false"
+               autocomplete="off" autocapitalize="off"
+               placeholder="Folder that contains BDMV, or a .iso image"
+               aria-label="Disc folder or ISO image">
+        <button id="btn-browse" class="btn btn-secondary" type="button" title="Choose a folder or .iso image in Explorer (Ctrl+O)">Choose…</button>
+        <button id="btn-open" class="btn btn-secondary" type="button" title="Open the typed path">Open</button>
+        <button id="btn-rescan" class="btn btn-secondary" type="button" title="Reload the disc structure (Ctrl+R)" disabled>Rescan</button>
+      </div>
+      <p class="notice notice-error" id="source-error" role="alert" hidden></p>
+
+      <dl class="summary" id="disc-summary" hidden>
+        <div class="summary-item">
+          <dt>Disc title</dt>
+          <dd id="sum-title" class="summary-title-value"></dd>
+        </div>
+        <div class="summary-item summary-folder">
+          <dt>Detected BDMV folder</dt>
+          <dd id="sum-folder"></dd>
+        </div>
+        <div class="summary-item">
+          <dt>Disc size</dt>
+          <dd id="sum-size"></dd>
+        </div>
+        <div class="summary-item">
+          <dt>Detected features</dt>
+          <dd id="sum-features"></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="panel" id="panel-playlists" aria-labelledby="playlists-heading">
+      <div class="panel-head">
+        <h2 class="section-label" id="playlists-heading">Playlists</h2>
+        <div class="panel-actions" id="panel-actions">
+          <button id="btn-select-all" class="btn btn-small" type="button">Select All</button>
+          <button id="btn-select-none" class="btn btn-small" type="button">Unselect All</button>
+          <span class="selection-count" id="selection-count"></span>
+        </div>
+      </div>
+
+      <div class="table-wrap" id="playlists-wrap" hidden>
+        <table class="data playlist-table" id="playlist-table">
+          <colgroup>
+            <col class="col-check"><col class="col-name"><col class="col-group">
+            <col class="col-length"><col class="col-est"><col class="col-meas">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="col-check"><span class="visually-hidden">Include in scan</span></th>
+              <th scope="col" class="col-name"><button type="button" class="sort-btn" data-sort="name">Playlist</button></th>
+              <th scope="col" class="col-group"><button type="button" class="sort-btn" data-sort="group">Group</button></th>
+              <th scope="col" class="col-length"><button type="button" class="sort-btn" data-sort="length">Length</button></th>
+              <th scope="col" class="col-est"><button type="button" class="sort-btn" data-sort="estimated">Estimated Size</button></th>
+              <th scope="col" class="col-meas"><button type="button" class="sort-btn" data-sort="measured">Measured Size</button></th>
+            </tr>
+          </thead>
+          <tbody id="playlist-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" id="empty-state">
+        <svg class="empty-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+          <circle cx="32" cy="32" r="9" fill="none" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+          <circle cx="32" cy="32" r="3" fill="currentColor"/>
+        </svg>
+        <p class="empty-title" id="empty-title">No disc loaded</p>
+        <p class="empty-body" id="empty-body">Choose a folder that contains a Blu-ray disc’s BDMV directory to inspect its playlists and streams.</p>
+        <button id="btn-empty-choose" class="btn btn-primary" type="button">Choose Folder…</button>
+      </div>
+    </section>
+
+    <div class="lower" id="lower" hidden>
+      <section class="panel" aria-labelledby="clips-heading">
+        <div class="panel-head">
+          <h2 class="section-label" id="clips-heading">Stream files</h2>
+          <span class="panel-sub" id="clips-sub"></span>
+        </div>
+        <div class="table-wrap" id="clips-wrap">
+          <table class="data clips-table">
+            <colgroup>
+              <col class="col-file"><col class="col-idx"><col class="col-length">
+              <col class="col-est"><col class="col-meas">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" class="col-file">Stream File</th>
+                <th scope="col" class="col-idx">Index</th>
+                <th scope="col" class="col-length">Length</th>
+                <th scope="col" class="col-est">Estimated Size</th>
+                <th scope="col" class="col-meas">Measured Size</th>
+              </tr>
+            </thead>
+            <tbody id="clip-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="streams-heading">
+        <div class="panel-head">
+          <h2 class="section-label" id="streams-heading">Streams</h2>
+          <span class="panel-sub" id="streams-sub"></span>
+        </div>
+        <div class="table-wrap" id="streams-wrap">
+          <table class="data streams-table">
+            <colgroup>
+              <col class="col-codec"><col class="col-lang"><col class="col-br"><col class="col-desc">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" class="col-codec">Codec</th>
+                <th scope="col" class="col-lang">Language</th>
+                <th scope="col" class="col-br">Bit Rate</th>
+                <th scope="col" class="col-desc">Description</th>
+              </tr>
+            </thead>
+            <tbody id="stream-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="actionbar">
+    <div class="actionbar-inner">
+      <div class="progress-block">
+        <div class="progress-head">
+          <span class="progress-status" id="progress-status" aria-live="polite">Open a disc to begin.</span>
+          <span class="progress-timing" id="progress-timing"></span>
+        </div>
+        <div class="progress-track" id="progress-track" role="progressbar"
+             aria-label="Scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+      <div class="action-buttons">
+        <button id="btn-scan" class="btn btn-primary" type="button" title="Scan the selected playlists (Ctrl+Enter)" disabled>Scan Bitrates</button>
+        <button id="btn-report" class="btn btn-secondary" type="button" disabled>View Report…</button>
+        <button id="btn-settings" class="btn btn-secondary" type="button">Settings…</button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- Folder chooser -->
+<dialog id="dlg-browse" class="sheet sheet-narrow" aria-labelledby="browse-title">
+  <div class="sheet-head">
+    <h2 id="browse-title">Choose a disc source</h2>
+  </div>
+  <div class="browse-bar">
+    <button id="browse-up" class="btn btn-small" type="button" title="Parent folder">Up</button>
+    <span class="browse-path" id="browse-path"></span>
+  </div>
+  <ul class="browse-list" id="browse-list"></ul>
+  <p class="sheet-note" id="browse-hint"></p>
+  <div class="sheet-foot">
+    <button id="browse-cancel" class="btn btn-secondary" type="button">Cancel</button>
+    <button id="browse-choose" class="btn btn-primary" type="button">Choose This Source</button>
+  </div>
+</dialog>
+
+<!-- Report -->
+<dialog id="dlg-report" class="sheet sheet-wide" aria-labelledby="report-title">
+  <div class="sheet-head">
+    <div>
+      <h2 id="report-title">Report</h2>
+      <p class="sheet-sub" id="report-sub"></p>
+    </div>
+    <div class="sheet-actions">
+      <button id="btn-report-copy" class="btn btn-small" type="button">Copy</button>
+      <button id="btn-report-save" class="btn btn-small" type="button">Save…</button>
+      <button id="btn-report-close" class="btn btn-primary btn-small" type="button">Done</button>
+    </div>
+  </div>
+  <pre class="report-text" id="report-text" tabindex="0"></pre>
+</dialog>
+
+<!-- Settings -->
+<dialog id="dlg-settings" class="sheet sheet-narrow" aria-labelledby="settings-title">
+  <div class="sheet-head">
+    <h2 id="settings-title">Settings</h2>
+    <button id="btn-settings-close" class="btn btn-small" type="button">Done</button>
+  </div>
+  <div class="sheet-scroll">
+    <fieldset class="group">
+      <legend>Playlists</legend>
+      <label class="check-row">
+        <input type="checkbox" id="set-filter-short">
+        <span>Hide playlists shorter than</span>
+        <input class="textfield textfield-num" id="set-min-length" type="number" min="0" step="1" inputmode="numeric" aria-label="Minimum playlist length in seconds">
+        <span>seconds</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="set-filter-looping">
+        <span>Hide playlists that loop</span>
+      </label>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Measurement</legend>
+      <label class="check-row">
+        <input type="checkbox" id="set-ssif">
+        <span>Scan interleaved SSIF files (3D discs)</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="set-extended">
+        <span>Extended video format tags (chroma, bit depth, HDR)</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="set-keep-order">
+        <span>Keep the authored stream order</span>
+      </label>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Report</legend>
+      <label class="check-row">
+        <input type="checkbox" id="set-diagnostics">
+        <span>Include the STREAM DIAGNOSTICS table</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="set-summary">
+        <span>Include the QUICK SUMMARY block</span>
+      </label>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Display</legend>
+      <label class="check-row">
+        <input type="checkbox" id="set-chapters">
+        <span>Show chapter count beside playlist names</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="set-human-sizes">
+        <span>Show sizes in human-readable units</span>
+      </label>
+    </fieldset>
+  </div>
+  <p class="sheet-note" id="settings-note" hidden>Measurement options take effect on the next scan. Measurement results are kept until you scan again.</p>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>
